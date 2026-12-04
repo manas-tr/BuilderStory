@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { appUrl, backendConfigured } from "@/lib/env";
 import { sessionClient, adminClient } from "@/lib/supabase/server";
 import { githubPerson } from "@/lib/github";
 import { sealToken } from "@/lib/crypto";
-import { dispatchJob } from "@/lib/jobs";
-export const maxDuration = 30;
+import { runImport } from "@/lib/jobs";
+export const maxDuration = 300;
 export async function GET(request: Request) {
   const destination = backendConfigured() ? appUrl() : new URL(request.url).origin;
   const fail = () => NextResponse.redirect(new URL("/connect?error=oauth", destination));
@@ -47,11 +47,8 @@ export async function GET(request: Request) {
       p_person: person,
     });
     if (queueError || !queuedId) throw new Error("import_enqueue_failed");
-    try {
-      await dispatchJob(queuedId);
-    } catch {
-      console.warn("Import dispatch deferred to outbox recovery", { jobId: queuedId });
-    }
+    const userId = data.user.id;
+    after(() => runImport(queuedId, userId));
     return NextResponse.redirect(new URL("/studio", destination));
   } catch {
     console.error("GitHub callback could not create story import");

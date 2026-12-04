@@ -1,39 +1,14 @@
 # Architecture
 
-## Boundaries
+Browser -> Vercel Next.js -> Supabase Auth and Postgres.
+OAuth callback -> encrypted import job -> Vercel after() -> GitHub public metadata -> deterministic story -> atomic database completion.
 
-Browser -> Next.js server -> Supabase Auth and Postgres.
-OAuth callback -> transactional import outbox -> Inngest -> GitHub GraphQL -> deterministic story -> Postgres.
-Authenticated studio -> private JSON API. Public links -> tagged data cache. Image export -> browser canvas.
+Supabase PKCE handles login. Provider credentials are removed from the session, encrypted with AES-256-GCM bound to their owner, and erased on success or failure. A conditional queued-to-running update elects one worker. The studio resumes queued jobs through an authenticated, same-origin POST. Failed or timed-out imports require reconnecting. This is best-effort background work, without durable retries.
 
-The custom builder_story schema isolates this product. All mutations use a verified Supabase user and exact Origin validation. The service key stays on the server; RLS also protects direct authenticated reads.
+Functions run for at most 300 seconds; GitHub requests have a 20-second timeout and a combined four-minute budget. Active job leases expire after five minutes. Daily authenticated Vercel cleanup erases expired credentials and purges terminal job metadata older than seven days. Studio visits also expire the current user's stale jobs.
 
-## Authentication and credentials
+The builder_story schema has owner-only profile reads and server-only jobs and mutations. One active job and three daily imports per user are enforced in PostgreSQL. Completed stories are reused for 24 hours. Public links and twin matching require separate consent. Account deletion cascades app data and invalidates shared-page caches.
 
-Supabase uses PKCE for the server-initiated GitHub OAuth flow. After exchange, the provider token is removed from the stored Supabase session by replacing it with only Supabase access/refresh tokens. Cookies are HTTP-only. A provider token is encrypted using AES-256-GCM with the owning user ID as authenticated additional data and a fresh random nonce.
+Public GitHub results are bounded and private repositories are excluded. Partial results are labeled. Matching uses shared project interests, not fabricated compatibility percentages. Export renders locally in the browser. Landing pages are static and public-story data is cached with revocation.
 
-Tokens only exist in memory while making GitHub requests, or as ciphertext in active jobs. Inngest events carry job IDs, never tokens. Step outputs contain public metadata only.
-
-## Consistency
-
-An advisory transaction lock serializes enqueue for a user; a partial unique index backs up the one-active-job invariant. Daily admission counts are stored in PostgreSQL, not process memory.
-
-The outbox closes the transaction-to-event-delivery gap. Event IDs and function idempotency suppress duplicates, while database completion is repeat-safe. Expired, deleted, or failed jobs cannot publish a late story. Account deletion cascades queued credentials.
-
-## Privacy and publication
-
-Private profile reads are owner-scoped. Only opted-in profiles qualify as twin candidates. Public stories use unguessable slugs assigned only on publication. Unpublishing and account deletion invalidate the slug's tagged cache immediately for subsequent requests. Previously opened pages and downloaded images cannot be recalled.
-
-Public share pages are noindex by default. Search acquisition focuses on the product pages, not indexing individual builders without a separate search-indexing choice.
-
-## Runtime limits
-
-GitHub is queried by UTC month, with bounded repository and pull request results. Capped collections set partial=true. Private repositories are filtered out even if an upstream token has broader permissions. Each monthly step has a request timeout and uses the provider's rate-limit response for retries.
-
-No LLM, paid X API, browser scraping, arbitrary URL fetch, or remote screenshot service is required.
-
-## Remaining production work
-
-Service credentials, hosted migration/exposed-schema configuration, OAuth provider setup, signed Inngest delivery, real integration tests, Vercel deployment, operational dashboards, perimeter rate limits, and staging load tests must be verified on the chosen accounts.
-
-SEO structure improves crawlability and presentation. Neither SEO nor this architecture guarantees viral reach or unbounded free capacity.
+Production volume has not been load-tested. SEO cannot guarantee viral reach or unlimited free capacity.

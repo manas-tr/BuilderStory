@@ -7,12 +7,7 @@ export function authConfigured() {
 export function backendConfigured() {
   return (
     authConfigured() &&
-    Boolean(
-      process.env.SUPABASE_SERVICE_ROLE_KEY &&
-      process.env.TOKEN_ENCRYPTION_KEY &&
-      ((process.env.INNGEST_EVENT_KEY && process.env.INNGEST_SIGNING_KEY) ||
-        (!process.env.VERCEL && process.env.INNGEST_DEV === "1")),
-    )
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.TOKEN_ENCRYPTION_KEY)
   );
 }
 export function requiredEnv(name: string) {

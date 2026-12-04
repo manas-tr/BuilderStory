@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { NonRetriableError, RetryAfterError } from "inngest";
 import type { MonthSnapshot, Person, StoryRepo } from "./story/types";
 const repository = z.object({
   name: z.string(),
@@ -15,7 +14,12 @@ const repository = z.object({
 });
 const repositoryFields =
   "name nameWithOwner url description isPrivate primaryLanguage { name } repositoryTopics(first: 12) { nodes { topic { name } } }";
-async function graphql(token: string, query: string, variables: Record<string, unknown>) {
+async function graphql(
+  token: string,
+  query: string,
+  variables: Record<string, unknown>,
+  signal?: AbortSignal,
+) {
   const response = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: {
@@ -24,24 +28,20 @@ async function graphql(token: string, query: string, variables: Record<string, u
       "User-Agent": "BuilderStory/1.0",
     },
     body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(20000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
+      : AbortSignal.timeout(20000),
     cache: "no-store",
   });
-  if (response.status === 401) throw new NonRetriableError("github_auth_expired");
+  if (response.status === 401) throw new Error("github_auth_expired");
   if (response.status === 429 || response.status === 403) {
-    const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
-    const delay =
-      Number(response.headers.get("retry-after")) || Math.ceil((reset - Date.now()) / 1000) || 60;
-    throw new RetryAfterError(
-      "github_temporarily_limited",
-      Math.min(Math.max(delay, 30), 3600) + "s",
-    );
+    throw new Error("github_temporarily_limited");
   }
   if (!response.ok) throw new Error("github_unavailable");
   const body = await response.json();
   if (body.errors?.length) {
     if (body.errors.some((e: { type?: string }) => e.type === "RATE_LIMITED"))
-      throw new RetryAfterError("github_rate_limit", "60s");
+      throw new Error("github_rate_limit");
     throw new Error("github_query_failed");
   }
   return body.data;
@@ -77,6 +77,7 @@ export async function githubMonth(
   month: number,
   from: string,
   to: string,
+  signal?: AbortSignal,
 ): Promise<MonthSnapshot> {
   const query =
     "query($login:String!,$from:DateTime!,$to:DateTime!){ user(login:$login){ contributionsCollection(from:$from,to:$to){ commitContributionsByRepository(maxRepositories:100){ repository{" +
@@ -103,7 +104,7 @@ export async function githubMonth(
       }),
     }),
   });
-  const data = schema.parse(await graphql(token, query, { login, from, to })).user
+  const data = schema.parse(await graphql(token, query, { login, from, to }, signal)).user
     .contributionsCollection;
   return normalizeMonth(data, month);
 }

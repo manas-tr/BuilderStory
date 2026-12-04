@@ -11,24 +11,13 @@ Implemented locally:
 - Responsive landing page and interactive demo studio with fictional profiles.
 - Four color editions, shaped portrait frames, three 4:5 cards, PNG export.
 - Server-side GitHub OAuth through Supabase, encrypted temporary provider tokens, asynchronous imports.
-- Durable Inngest retries, bounded concurrency, an outbox recovery job, and one active import per builder.
+- Vercel background imports with a database claim, one active import per builder, and daily cleanup.
 - Public-only contribution filtering, source caps, deterministic narratives, meaningful matching thresholds.
 - Separate consent for public links and matching. Account deletion cascades through app data.
 - SEO landing pages, metadata, canonical URLs, Open Graph image, sitemap, robots rules, and structured data.
 - Tests for story facts, private-data exclusion, encryption, consent, RLS, import deduplication, and limits.
 
-This is not a claim that a large production audience has been load-tested. Live OAuth, queue delivery, hosted database configuration, and deployment require the service setup below.
-
-## Hosted verification: December 5, 2026
-
-- Connected through the Supabase integration to project `wbucybcdcbsemdfthyek`, named `builderStory`, in `ap-south-1`.
-- Applied the schema and restricted client execution of the pre-existing RLS event trigger. Local migration filenames match the hosted migration history.
-- Hosted transactional checks passed for owner isolation, anonymous denial, server-only jobs/functions, active-import deduplication, daily budget, atomic token removal, matching consent, and account cascade. All fixtures were rolled back.
-- Saved the verified project URL and publishable key in ignored `.env.local`; generated the encryption key locally.
-- Auth settings respond successfully, but GitHub sign-in is currently disabled.
-- Data API rejects `builder_story` as an unexposed schema. Expose it before app integration tests.
-- Server credential and Inngest credentials are still missing. The integration provides publishable keys but no tool for retrieving server secrets or changing Auth provider configuration.
-- Full OAuth, worker delivery, real user imports, and Vercel deployment remain unverified.
+Production is deployed at https://builder-story.vercel.app. Supabase Auth and the builder_story Data API are configured. Hosted RLS checks and a real GitHub login/import/export have passed. Large-audience load testing remains outstanding.
 
 ## Local development
 
@@ -56,32 +45,20 @@ Copy `.env.example` to `.env.local` and fill secrets locally. Never send secrets
 
 The app intentionally does not reuse the global Supabase or GitHub CLI connections.
 
-## Background processing
+## Background processing and deployment
 
-Create an Inngest app and set `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`. Sync `/api/inngest` on the deployed app. Verify signature enforcement before opening signup.
+The OAuth callback saves an encrypted import job and starts a Vercel function using Next.js after(). A conditional PostgreSQL update claims the job once. The studio's authenticated POST /api/import resumes queued work if the callback was interrupted. Each GitHub request times out after 20 seconds; the overall request budget is four minutes within a five-minute function limit. Completion saves the story and removes the token atomically. A failed import requires reconnecting GitHub. Background work is best-effort, not a durable queue.
 
-For local integration tests, run the Inngest Dev Server and set `INNGEST_DEV=1` only locally. The app still requires Supabase credentials and the encryption key.
+A daily authenticated Vercel cron at /api/cleanup removes expired tokens and terminal job records older than seven days. Set CRON_SECRET to a random server secret. Returning users also trigger cleanup for their own expired imports.
 
-An OAuth callback saves an encrypted import job transactionally, then dispatches its job ID. Failed dispatch stays in the database outbox; a five-minute scheduled function retries it. A worker fetches each month in a separate durable step. Credentials never enter event payloads or step results. Completion writes the story and erases the token atomically.
-
-Imports expire after one hour. The five-minute recovery job clears expired credentials and removes terminal job metadata after seven days. Configure Inngest execution-history retention separately; its step results include public profile/activity data.
-
-## Vercel
-
-1. Push this folder as its own repository under the intended account. No repository has been created or pushed automatically.
-2. Import it in Vercel with the Next.js preset and Node 22 or newer.
-3. Add environment variables from `.env.example` for the intended deployment environment. Never set `INNGEST_DEV` in Vercel.
-4. Set `APP_URL` to the exact HTTPS production origin, then add the matching Supabase redirect allowlist entry.
-5. Deploy and sync Inngest. No Vercel cron configuration is needed because scheduling is handled by Inngest.
-6. Test a real login, import, export, opt-in/out, public link revocation, and deletion with a disposable test account.
-7. Submit `/sitemap.xml` to Search Console after choosing the permanent domain. Preview and local builds are deliberately noindex.
+Deploy with Node 24 and the environment variables in .env.example. APP_URL must match the Supabase production redirect allowlist. Keep all credentials server-side. No additional worker service is required.
 
 ## Capacity and launch gates
 
 - Landing/demo/guide routes are statically rendered. Public story data is cached with explicit revocation invalidation.
 - PNG generation happens in the visitor's browser, not an expensive screenshot server.
 - Imports use the signing-in user's GitHub token, with per-user primary API budgets.
-- Worker concurrency starts at 12. Raise it only after measuring database and provider headroom.
+- Vercel handles concurrency; each user has one database-claimed import. Global throughput has not been load-tested.
 - One active job per user; at most three imports per rolling day; successful stories are reused for 24 hours.
 - API fetches have timeouts; capped source results are labeled partial.
 - Add Vercel Firewall rate limits for OAuth initiation, avatar reads, and authenticated APIs before a public launch.

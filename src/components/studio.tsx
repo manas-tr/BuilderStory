@@ -164,8 +164,7 @@ export function Studio({
           <div className="studio-intro">
             <span className="eyebrow">{story.year} / YOUR EDITION</span>
             <h1>
-              A little more
-              <br />
+              A little more <br />
               <span className="lime">you.</span>
             </h1>
             <p>Your work, beautifully put.</p>

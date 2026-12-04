@@ -25,11 +25,10 @@ export default function Privacy() {
         <p>
           Your generated story, public profile, matching preferences, and import status are stored
           in Supabase. The GitHub access token used for your import is encrypted at rest and removed
-          when the job succeeds or fails. Imports expire after one hour; a cleanup job removes
-          expired credentials on its next five-minute run. Background processing runs through
-          Inngest; events contain job identifiers, and step results contain public activity
-          metadata, never provider tokens. Public step results may remain in the processor’s
-          execution history according to its configured retention policy.
+          when the job succeeds or fails. Waiting imports expire after one hour; active imports have
+          a five-minute limit. Story generation runs on Vercel. Expired credentials are removed when
+          you return to the studio or by the daily cleanup task. Import status records are removed
+          after seven days on the next daily cleanup run.
         </p>
         <h2>Sharing and matching</h2>
         <p>

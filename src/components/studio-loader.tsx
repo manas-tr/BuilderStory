@@ -21,6 +21,10 @@ export function StudioLoader() {
     async function poll() {
       if (controller.signal.aborted) return;
       try {
+        if (count === 0 || count % 4 === 0) {
+          const resume = await fetch("/api/import", { method: "POST", signal: controller.signal });
+          if (!resume.ok) throw new Error("Could not start your story. Please try again.");
+        }
         const r = await fetch("/api/me", { signal: controller.signal });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || "Could not load your story.");

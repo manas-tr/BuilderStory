@@ -40,8 +40,7 @@ export default function Home() {
             <h1>
               You built a lot.
               <br />
-              Make it
-              <br />
+              Make it <br />
               <span className="lime">a story.</span>
               <Asterisk className="hero-asterisk" strokeWidth={1.2} />
             </h1>
