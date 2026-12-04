@@ -2340,11 +2340,42 @@ img {
 }
 
 /* Reserve the footer inside the exported twin card at every width. */
-.poster-twin .section-eyebrow { margin-top: 4cqw; }
-.twin-title { font-size: 7.8cqw; }
-.twin-portraits { margin-top: 4cqw; }
-.twin-portraits > div { min-width: 0; }
-.twin-portraits .portrait { height: 28cqw; }
-.twin-shared { margin-top: 3cqw; padding-top: 2cqw; }
-.twin-shared p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.twin-manifesto { font-size: 5.7cqw; margin-top: 2cqw; }
+.poster-twin .section-eyebrow {
+  margin-top: 4cqw;
+}
+.twin-title {
+  font-size: 7.8cqw;
+}
+.twin-portraits {
+  margin-top: 4cqw;
+}
+.twin-portraits > div {
+  min-width: 0;
+}
+.twin-portraits .portrait {
+  height: 28cqw;
+}
+.twin-shared {
+  margin-top: 3cqw;
+  padding-top: 2cqw;
+}
+.twin-shared p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.twin-manifesto {
+  font-size: 5.7cqw;
+  margin-top: 2cqw;
+}
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-art {
+    width: 100%;
+    max-width: 490px;
+    min-width: 0;
+  }
+}
